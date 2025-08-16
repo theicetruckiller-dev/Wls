@@ -1,0 +1,203 @@
+-- 📱 Mobile Friendly Tabbed Weight Lifting Hub (AFK Gym Entegre)
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local LocalPlayer = Players.LocalPlayer
+local Character = LocalPlayer.Character or LocalPlayer.CharacterAdded:Wait()
+local HumanoidRootPart = Character:WaitForChild("HumanoidRootPart")
+
+-- GUI
+local ScreenGui = Instance.new("ScreenGui", LocalPlayer:WaitForChild("PlayerGui"))
+ScreenGui.ResetOnSpawn = false
+
+local Frame = Instance.new("Frame", ScreenGui)
+Frame.Size = UDim2.new(0, 300, 0, 260)
+Frame.Position = UDim2.new(0.3, 0, 0.3, 0)
+Frame.BackgroundColor3 = Color3.fromRGB(30, 30, 30)
+Frame.Active = true
+Frame.Draggable = true
+
+local Title = Instance.new("TextLabel", Frame)
+Title.Size = UDim2.new(1, -40, 0, 40)
+Title.BackgroundTransparency = 1
+Title.Text = "💪 Weight Lifting Hub"
+Title.TextColor3 = Color3.fromRGB(255,255,255)
+Title.Font = Enum.Font.SourceSansBold
+Title.TextSize = 22
+Title.TextXAlignment = Enum.TextXAlignment.Left
+Title.Position = UDim2.new(0,10,0,0)
+
+local Toggle = Instance.new("TextButton", Frame)
+Toggle.Size = UDim2.new(0, 40, 0, 40)
+Toggle.Position = UDim2.new(1, -45, 0, 0)
+Toggle.Text = "-"
+Toggle.TextScaled = true
+Toggle.BackgroundColor3 = Color3.fromRGB(50,50,50)
+Toggle.TextColor3 = Color3.fromRGB(255,255,255)
+
+-- Küçült/Büyüt
+local contentVisible = true
+Toggle.MouseButton1Click:Connect(function()
+    contentVisible = not contentVisible
+    for _, child in ipairs(Frame:GetChildren()) do
+        if child ~= Title and child ~= Toggle and child.Name ~= "Tabs" then
+            child.Visible = contentVisible
+        end
+    end
+    for _, tab in ipairs(Frame.Tabs:GetChildren()) do
+        if tab:IsA("Frame") then
+            tab.Visible = contentVisible and tab.Name == "Main"
+        end
+    end
+    Toggle.Text = contentVisible and "-" or "+"
+end)
+
+-- Sekme butonları
+local Tabs = Instance.new("Frame", Frame)
+Tabs.Name = "Tabs"
+Tabs.Size = UDim2.new(1, -20, 0, 30)
+Tabs.Position = UDim2.new(0, 10, 0, 40)
+Tabs.BackgroundTransparency = 1
+
+local function makeTabButton(name, posX)
+    local btn = Instance.new("TextButton", Tabs)
+    btn.Size = UDim2.new(0, 90, 0, 30)
+    btn.Position = UDim2.new(0, posX, 0, 0)
+    btn.Text = name
+    btn.BackgroundColor3 = Color3.fromRGB(50,50,50)
+    btn.TextColor3 = Color3.fromRGB(255,255,255)
+    btn.Font = Enum.Font.SourceSansBold
+    btn.TextSize = 18
+    return btn
+end
+
+local MainTabBtn = makeTabButton("Main", 0)
+local MiscTabBtn = makeTabButton("Misc", 95)
+local TeleTabBtn = makeTabButton("Teleports", 190)
+
+-- Sekme sayfaları
+local function makeTabPage(name)
+    local page = Instance.new("Frame", Frame)
+    page.Name = name
+    page.Size = UDim2.new(1, -20, 1, -80)
+    page.Position = UDim2.new(0, 10, 0, 80)
+    page.BackgroundTransparency = 1
+    page.Visible = name == "Main"
+    return page
+end
+
+local MainPage = makeTabPage("Main")
+local MiscPage = makeTabPage("Misc")
+local TelePage = makeTabPage("Teleports")
+
+-- Sekme geçişi
+local function switchTab(tabName)
+    for _, child in ipairs(Frame:GetChildren()) do
+        if child:IsA("Frame") and (child.Name == "Main" or child.Name == "Misc" or child.Name == "Teleports") then
+            child.Visible = child.Name == tabName
+        end
+    end
+end
+
+MainTabBtn.MouseButton1Click:Connect(function() switchTab("Main") end)
+MiscTabBtn.MouseButton1Click:Connect(function() switchTab("Misc") end)
+TeleTabBtn.MouseButton1Click:Connect(function() switchTab("Teleports") end)
+
+-- Buton yapıcı
+local function makeButton(parent, text, posY, callback)
+    local btn = Instance.new("TextButton", parent)
+    btn.Size = UDim2.new(1, -20, 0, 40)
+    btn.Position = UDim2.new(0, 10, 0, posY)
+    btn.Text = text
+    btn.BackgroundColor3 = Color3.fromRGB(50,50,50)
+    btn.TextColor3 = Color3.fromRGB(255,255,255)
+    btn.Font = Enum.Font.SourceSansBold
+    btn.TextSize = 20
+    btn.MouseButton1Click:Connect(callback)
+    return btn
+end
+
+-- Main Tab
+local strEnabled, spdEnabled, rebEnabled = false, false, false
+local strHook
+local autoGymEnabled = false
+local gymCFrame = CFrame.new(50,5,50) -- Koşu bandı koordinatı, ihtiyaca göre değiştir
+
+local strBtn = makeButton(MainPage, "🟢 Strength Hack: Kapalı", 0, function()
+    strEnabled = not strEnabled
+    if strEnabled then
+        strBtn.Text = "🔴 Strength Hack: Açık"
+        strHook = hookmetamethod(game, "__namecall", newcclosure(function(self, ...)
+            local args = {...}
+            if not checkcaller() and getnamecallmethod() == "FireServer"
+               and type(args[1]) == "string" and type(args[2]) == "number"
+               and #args == 2 and #args[1] > 15 then
+                args[2] = 1000000000
+                return strHook(self, unpack(args))
+            end
+            return strHook(self, ...)
+        end))
+    else
+        strBtn.Text = "🟢 Strength Hack: Kapalı"
+    end
+end)
+
+local spdBtn = makeButton(MainPage, "🟢 Auto Walk Speed: Kapalı", 50, function()
+    spdEnabled = not spdEnabled
+    autoGymEnabled = spdEnabled
+    if spdEnabled then
+        spdBtn.Text = "🔴 Auto Walk Speed: Açık"
+        spawn(function()
+            while spdEnabled do
+                if autoGymEnabled then
+                    HumanoidRootPart.CFrame = HumanoidRootPart.CFrame:Lerp(gymCFrame * CFrame.new(0,0,-0.5), 0.1)
+                else
+                    HumanoidRootPart.CFrame = HumanoidRootPart.CFrame * CFrame.new(0,0,-0.5)
+                end
+                wait(0.05)
+            end
+        end)
+    else
+        spdBtn.Text = "🟢 Auto Walk Speed: Kapalı"
+        autoGymEnabled = false
+    end
+end)
+
+local rebBtn = makeButton(MainPage, "🔄 Auto Rebirth: Kapalı", 100, function()
+    rebEnabled = not rebEnabled
+    if rebEnabled then
+        rebBtn.Text = "🔄 Auto Rebirth: Açık"
+        spawn(function()
+            while rebEnabled do
+                local reb = ReplicatedStorage:FindFirstChild("RemoteEvents")
+                if reb and reb:FindFirstChild("Rebirth") then
+                    reb.Rebirth:FireServer()
+                end
+                wait(1)
+            end
+        end)
+    else
+        rebBtn.Text = "🔄 Auto Rebirth: Kapalı"
+    end
+end)
+
+-- Misc Tab (örnek)
+makeButton(MiscPage, "🛡️ Anti-AFK", 0, function()
+    LocalPlayer.Idled:Connect(function()
+        game:GetService("VirtualUser"):Button2Down(Vector2.new(0,0),workspace.CurrentCamera.CFrame)
+        wait(1)
+        game:GetService("VirtualUser"):Button2Up(Vector2.new(0,0),workspace.CurrentCamera.CFrame)
+    end)
+end)
+
+-- Teleports Tab
+local Teleports = {
+    {"Spawn", CFrame.new(0,5,0)},
+    {"Big Boy Beach", CFrame.new(100,5,100)},
+    {"Underworld Gym", CFrame.new(200,5,200)}
+}
+
+for i, v in ipairs(Teleports) do
+    makeButton(TelePage, "📍 "..v[1], (i-1)*50, function()
+        HumanoidRootPart.CFrame = v[2]
+    end)
+end
